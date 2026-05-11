@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>金榜题名 · 成绩查询</title>
+    <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            min-height: 100vh;
+            background: linear-gradient(145deg, #9b2c1d, #e05a2a);
+            font-family: 'Segoe UI', 'Microsoft YaHei', 'STKaiti', serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+            position: relative;
+        }
+        body::before { content: "🎉"; font-size: 100px; position: absolute; top: 20px; left: 20px; opacity: 0.2; pointer-events: none; }
+        body::after { content: "🏮"; font-size: 110px; position: absolute; bottom: 20px; right: 20px; opacity: 0.25; pointer-events: none; }
+        .card {
+            background: rgba(255, 245, 220, 0.97);
+            max-width: 620px;
+            width: 100%;
+            border-radius: 60px;
+            box-shadow: 0 30px 45px rgba(0,0,0,0.3);
+            overflow: visible;
+            position: relative;
+            z-index: 10;
+        }
+        .golden-banner {
+            background: #ffdfa5;
+            margin: -25px 25px 0 25px;
+            padding: 15px 10px;
+            border-radius: 80px;
+            text-align: center;
+            font-size: 2rem;
+            font-weight: 800;
+            color: #b33b17;
+            letter-spacing: 6px;
+            box-shadow: 0 8px 0 #b5522a;
+            transform: translateY(-10px);
+        }
+        .card-inner { padding: 20px 30px 45px; text-align: center; }
+        .guide-title { font-size: 1.8rem; color: #b64926; margin: 20px 0 15px; }
+        .qrcode-container { display: flex; justify-content: center; margin: 25px 0; padding: 20px; background: white; border-radius: 32px; }
+        .guide-tip { background: #fae6c3; border-radius: 48px; padding: 18px; margin: 15px 0; color: #b64926; font-weight: bold; }
+        .guide-btn, .search-btn { background: #e67e22; border: none; color: white; font-size: 1.2rem; padding: 12px 32px; border-radius: 50px; cursor: pointer; font-weight: bold; margin-top: 10px; }
+        .search-area { background: #fff9ef; border-radius: 60px; padding: 8px 18px; display: flex; gap: 12px; margin: 25px 0 20px; flex-wrap: wrap; }
+        .search-area input { flex: 1; border: none; background: transparent; font-size: 1.2rem; padding: 14px 8px; outline: none; }
+        .result-card { background: #fef2df; border-radius: 48px; padding: 28px 20px; margin-top: 20px; }
+        .student-name { font-size: 2rem; font-weight: 800; background: linear-gradient(135deg,#f3c26b,#d45a2b); background-clip: text; -webkit-background-clip: text; color: transparent; }
+        .score-big { font-size: 3rem; font-weight: 800; color: #c0392b; }
+        .rank-badge { background: #e9b56e; display: inline-block; padding: 6px 18px; border-radius: 60px; font-weight: bold; }
+        .message-info { font-size: 1.2rem; padding: 18px; background: #ffecd6; border-radius: 40px; color: #c03b1a; }
+        .back-link { margin-top: 15px; display: inline-block; color: #b27224; cursor: pointer; text-decoration: underline; }
+        @keyframes floatGlory {
+            0% { transform: translateY(0); opacity: 0.9; }
+            100% { transform: translateY(-120px); opacity: 0; }
+        }
+        .confetti { position: fixed; width: 10px; height: 10px; background: gold; pointer-events: none; animation: floatGlory 1.5s ease-out forwards; z-index: 999; }
+        footer { font-size: 0.7rem; margin-top: 20px; color: #c0804a; }
+    </style>
+</head>
+<body>
+<div class="card" id="appCard"></div>
+<script>
+    // 获取当前服务器基地址（用于 API 调用）
+    const API_BASE = window.location.origin;
+
+    // 显示飘絮
+    function showConfetti() {
+        for (let i = 0; i < 70; i++) {
+            const conf = document.createElement('div');
+            conf.classList.add('confetti');
+            conf.style.left = Math.random() * window.innerWidth + 'px';
+            conf.style.top = window.innerHeight - 40 + 'px';
+            conf.style.backgroundColor = `hsl(${Math.random() * 50 + 25}, 100%, 55%)`;
+            conf.style.width = Math.random() * 12 + 6 + 'px';
+            conf.style.height = Math.random() * 12 + 6 + 'px';
+            document.body.appendChild(conf);
+            setTimeout(() => conf.remove(), 1500);
+        }
+    }
+
+    // 查询成绩页面
+    function renderQueryPage(container) {
+        container.innerHTML = `
+            <div class="golden-banner">🏆 金 榜 题 名 🏆</div>
+            <div class="card-inner">
+                <h1 style="font-size:2rem;">🎊 荣耀揭榜 · 期中大捷 🎊</h1>
+                <div class="sub" style="border-bottom:2px dashed #f3bc6e; margin-bottom:20px;">春风得意马蹄疾 · 一日看尽长安花</div>
+                <div class="search-area">
+                    <input type="text" id="studentId" placeholder="请输入学号 (例: 2024001)" autocomplete="off">
+                    <button class="search-btn" id="queryBtn">📜 揭 榜 📜</button>
+                </div>
+                <div id="resultArea" class="result-card"><div style="color:#b27224;">✨ 待君输入学号，金榜留名 ✨</div></div>
+                <footer>⚠️ 每位学子仅可查询一次，祝前程似锦</footer>
+                <div class="back-link" id="backToGuide">← 返回引导页（展示二维码）</div>
+            </div>
+        `;
+        const inputEl = document.getElementById('studentId');
+        const queryBtn = document.getElementById('queryBtn');
+        const resultArea = document.getElementById('resultArea');
+
+        async function handleQuery() {
+            const studentId = inputEl.value.trim();
+            if (!studentId) {
+                resultArea.innerHTML = `<div class="message-info">🏮 请填写学号后再揭榜 🏮</div>`;
+                return;
+            }
+            resultArea.innerHTML = `<div class="message-info">📜 焚香揭榜中...</div>`;
+            try {
+                const res = await fetch(`${API_BASE}/api/query`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ studentId })
+                });
+                const data = await res.json();
+                if (data.success) {
+                    showConfetti();
+                    resultArea.innerHTML = `
+                        <div class="student-name">🎓 ${escapeHtml(data.name)} 同学 🎓</div>
+                        <div class="score-wrapper" style="background:#fae6c3; border-radius:40px; padding:12px;">
+                            <span class="score-big">${data.score}</span><span> 分</span>
+                        </div>
+                        <div class="rank-badge">📊 班级排名：${data.rank}</div>
+                        <div style="margin-top:18px;">⭐ 雁塔题名，再创辉煌 ⭐</div>
+                    `;
+                } else {
+                    resultArea.innerHTML = `<div class="message-info">🔔 ${escapeHtml(data.message)}</div>`;
+                }
+            } catch(err) {
+                resultArea.innerHTML = `<div class="message-info">网络错误，请稍后再试</div>`;
+            }
+        }
+
+        queryBtn.addEventListener('click', handleQuery);
+        inputEl.addEventListener('keypress', e => { if(e.key === 'Enter') handleQuery(); });
+        document.getElementById('backToGuide').addEventListener('click', () => {
+            window.location.href = window.location.pathname; // 去掉参数，回到引导页
+        });
+    }
+
+    function renderGuidePage(container) {
+        container.innerHTML = `
+            <div class="golden-banner">🏆 金 榜 题 名 🏆</div>
+            <div class="card-inner guide-section">
+                <div class="guide-title">📱 手机扫码，查询成绩</div>
+                <div class="qrcode-container" id="qrcodeContainer"></div>
+                <div class="guide-tip">🧧 请使用手机微信/浏览器扫描二维码<br>跳转至成绩查询页面</div>
+                <button class="guide-btn" id="gotoQueryBtn">✨ 直接进入查询页面 (电脑端) ✨</button>
+                <footer style="margin-top:25px;">每位学子仅可查询一次，预祝金榜题名！</footer>
+            </div>
+        `;
+        // 生成二维码：当前页面地址 + ?query=1
+        const currentUrl = window.location.href.split('?')[0].split('#')[0];
+        const queryUrl = currentUrl + '?query=1';
+        new QRCode(document.getElementById("qrcodeContainer"), {
+            text: queryUrl,
+            width: 220,
+            height: 220,
+            colorDark: "#b64926",
+            colorLight: "#ffffff",
+            correctLevel: QRCode.CorrectLevel.H
+        });
+        document.getElementById('gotoQueryBtn').addEventListener('click', () => {
+            window.location.href = queryUrl;
+        });
+    }
+
+    function escapeHtml(str) {
+        if(!str) return '';
+        return String(str).replace(/[&<>]/g, function(m) {
+            if(m === '&') return '&amp;';
+            if(m === '<') return '&lt;';
+            if(m === '>') return '&gt;';
+            return m;
+        });
+    }
+
+    // 根据 URL 参数决定显示哪个页面
+    const container = document.getElementById('appCard');
+    const urlParams = new URLSearchParams(window.location.search);
+    if (urlParams.has('query')) {
+        renderQueryPage(container);
+    } else {
+        renderGuidePage(container);
+    }
+</script>
+</body>
+</html>
